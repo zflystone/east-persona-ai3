@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>优雅计算器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            padding: 20px;
+        }
+
+        .calculator {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 24px;
+            box-shadow: 
+                0 8px 32px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .display {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: right;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .expression {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 18px;
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+            min-height: 28px;
+            word-break: break-all;
+            margin-bottom: 8px;
+        }
+
+        .result {
+            color: #ffffff;
+            font-size: 48px;
+            font-weight: 300;
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+            word-break: break-all;
+            line-height: 1.2;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 16px;
+            font-size: 24px;
+            font-weight: 500;
+            padding: 24px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            font-family: inherit;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 100%);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover::before {
+            opacity: 1;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-number {
+            background: rgba(255, 255, 255, 0.15);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-number:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .btn-operator {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(240, 147, 251, 0.4);
+        }
+
+        .btn-operator:hover {
+            background: linear-gradient(135deg, #f5a8ff 0%, #ff6b7d 100%);
+        }
+
+        .btn-function {
+            background: rgba(255, 255, 255, 0.2);
+            color: #f093fb;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-function:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-equals {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.4);
+        }
+
+        .btn-equals:hover {
+            background: linear-gradient(135deg, #63b5ff 0%, #1af7ff 100%);
+        }
+
+        .btn-zero {
+            grid-column: span 2;
+        }
+
+        @media (max-width: 480px) {
+            .calculator {
+                padding: 16px;
+            }
+
+            .btn {
+                padding: 20px;
+                font-size: 20px;
+                border-radius: 12px;
+            }
+
+            .result {
+                font-size: 36px;
+            }
+
+            .buttons {
+                gap: 10px;
+            }
+        }
+
+        .history {
+            margin-top: 16px;
+            max-height: 150px;
+            overflow-y: auto;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+        }
+
+        .history-item {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 14px;
+            padding: 4px 0;
+            text-align: right;
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="calculator">
+        <div class="display">
+            <div class="expression" id="expression"></div>
+            <div class="result" id="result">0</div>
+        </div>
+        <div class="buttons">
+            <button class="btn btn-function" onclick="clearAll()">C</button>
+            <button class="btn btn-function" onclick="toggleSign()">±</button>
+            <button class="btn btn-function" onclick="percentage()">%</button>
+            <button class="btn btn-operator" onclick="setOperator('÷')">÷</button>
+            
+            <button class="btn btn-number" onclick="appendNumber('7')">7</button>
+            <button class="btn btn-number" onclick="appendNumber('8')">8</button>
+            <button class="btn btn-number" onclick="appendNumber('9')">9</button>
+            <button class="btn btn-operator" onclick="setOperator('×')">×</button>
+            
+            <button class="btn btn-number" onclick="appendNumber('4')">4</button>
+            <button class="btn btn-number" onclick="appendNumber('5')">5</button>
+            <button class="btn btn-number" onclick="appendNumber('6')">6</button>
+            <button class="btn btn-operator" onclick="setOperator('-')">-</button>
+            
+            <button class="btn btn-number" onclick="appendNumber('1')">1</button>
+            <button class="btn btn-number" onclick="appendNumber('2')">2</button>
+            <button class="btn btn-number" onclick="appendNumber('3')">3</button>
+            <button class="btn btn-operator" onclick="setOperator('+')">+</button>
+            
+            <button class="btn btn-number btn-zero" onclick="appendNumber('0')">0</button>
+            <button class="btn btn-number" onclick="appendDecimal()">.</button>
+            <button class="btn btn-equals" onclick="calculate()">=</button>
+        </div>
+        <div class="history" id="history"></div>
+    </div>
+
+    <script>
+        let currentNumber = '0';
+        let previousNumber = '';
+        let operator = null;
+        let shouldResetCurrentNumber = false;
+        let history = [];
+
+        const expressionDisplay = document.getElementById('expression');
+        const resultDisplay = document.getElementById('result');
+        const historyDisplay = document.getElementById('history');
+
+        function updateDisplay() {
+            resultDisplay.textContent = currentNumber;
+        }
+
+        function updateExpression() {
+            if (operator && previousNumber) {
+                expressionDisplay.textContent = `${previousNumber} ${operator}`;
+            } else {
+                expressionDisplay.textContent = '';
+            }
+        }
+
+        function appendNumber(num) {
+            if (shouldResetCurrentNumber) {
+                currentNumber = num;
+                shouldResetCurrentNumber = false;
+            } else {
+                if (currentNumber === '0' && num !== '0') {
+                    currentNumber = num;
+                } else if (currentNumber !== '0') {
+                    currentNumber += num;
+                }
+            }
+            updateDisplay();
+        }
+
+        function appendDecimal() {
+            if (shouldResetCurrentNumber) {
+                currentNumber = '0.';
+                shouldResetCurrentNumber = false;
+            } else if (!currentNumber.includes('.')) {
+                currentNumber += '.';
+            }
+            updateDisplay();
+        }
+
+        function setOperator(op) {
+            if (operator && !shouldResetCurrentNumber) {
+                calculate();
+            }
+            previousNumber = currentNumber;
+            operator = op;
+            shouldResetCurrentNumber = true;
+            updateExpression();
+        }
+
+        function calculate() {
+            if (!operator || !previousNumber) return;
+            
+            const prev = parseFloat(previousNumber);
+            const current = parseFloat(currentNumber);
+            let result;
+
+            switch (operator) {
+                case '+':
+                    result = prev + current;
+                    break;
+                case '-':
+                    result = prev - current;
+                    break;
+                case '×':
+                    result = prev * current;
+                    break;
+                case '÷':
+                    if (current === 0) {
+                        result = 'Error';
+                    } else {
+                        result = prev / current;
+                    }
+                    break;
+                default:
+                    return;
+            }
+
+            const expression = `${previousNumber} ${operator} ${currentNumber} =`;
+            const resultStr = typeof result === 'number' ? 
+                (Number.isInteger(result) ? result.toString() : parseFloat(result.toFixed(10)).toString()) : 
+                result;
+            
+            addToHistory(expression, resultStr);
+            
+            currentNumber = resultStr;
+            previousNumber = '';
+            operator = null;
+            shouldResetCurrentNumber = true;
+            
+            updateExpression();
+            updateDisplay();
+        }
+
+        function clearAll() {
+            currentNumber = '0';
+            previousNumber = '';
+            operator = null;
+            shouldResetCurrentNumber = false;
+            updateExpression();
+            updateDisplay();
+        }
+
+        function toggleSign() {
+            if (currentNumber !== '0' && currentNumber !== 'Error') {
+                currentNumber = currentNumber.startsWith('-') ? 
+                    currentNumber.slice(1) : '-' + currentNumber;
+                updateDisplay();
+            }
+        }
+
+        function percentage() {
+            if (currentNumber !== 'Error') {
+                currentNumber = (parseFloat(currentNumber) / 100).toString();
+                updateDisplay();
+            }
+        }
+
+        function addToHistory(expression, result) {
+            history.unshift({ expression, result });
+            if (history.length > 10) {
+                history.pop();
+            }
+            renderHistory();
+        }
+
+        function renderHistory() {
+            historyDisplay.innerHTML = history
+                .map(item => `<div class="history-item">${item.expression} ${item.result}</div>`)
+                .join('');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key >= '0' && e.key <= '9') {
+                appendNumber(e.key);
+            } else if (e.key === '.') {
+                appendDecimal();
+            } else if (e.key === '+') {
+                setOperator('+');
+            } else if (e.key === '-') {
+                setOperator('-');
+            } else if (e.key === '*') {
+                setOperator('×');
+            } else if (e.key === '/') {
+                e.preventDefault();
+                setOperator('÷');
+            } else if (e.key === 'Enter' || e.key === '=') {
+                calculate();
+            } else if (e.key === 'Escape' || e.key === 'c' || e.key === 'C') {
+                clearAll();
+            } else if (e.key === '%') {
+                percentage();
+            } else if (e.key === 'Backspace') {
+                if (currentNumber.length > 1) {
+                    currentNumber = currentNumber.slice(0, -1);
+                } else {
+                    currentNumber = '0';
+                }
+                updateDisplay();
+            }
+        });
+    </script>
+</body>
+</html>
